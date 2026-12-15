@@ -69,6 +69,7 @@ tr.click{cursor:pointer}tr.click:hover{background:var(--bg)}
 body{background-color:var(--bg);background-image:radial-gradient(900px 480px at 90% -8%,var(--glow),transparent 65%),radial-gradient(700px 420px at -5% 105%,var(--glow),transparent 65%);background-attachment:fixed}
 .hero{background-image:radial-gradient(600px 400px at 100% 0,#46c9a833,transparent 70%),linear-gradient(160deg,#0b1a24,#10222e 55%,#0d3a3a)}
 .top{background-image:linear-gradient(90deg,#0b1a24,#10222e 60%,#0d3a3a)}
+textarea{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px;font:13px ui-monospace,Consolas,monospace}
 </style>
 </head>
 <body>
@@ -137,12 +138,22 @@ function dash2(){const c=calc(),un=c.val-c.cost,tot=c.val||1,pct=c.cost?un/c.cos
 <div class="g2"><div class="panel"><h3>Realized gains by month</h3>${bars}</div><div class="panel sc"><h3>Wallets</h3><table style="min-width:0"><tbody>${wl}</tbody></table><form class="row" id="nw" style="margin-top:10px"><input name="n" placeholder="New wallet or exchange" required style="flex:1"><button class="b">Add</button></form></div></div>
 <div class="panel sc"><h3>Holdings</h3><table><thead><tr><th>Asset</th><th class="r">Amount</th><th class="r">Price (edit)</th><th class="r">Value</th><th>Allocation</th><th class="r">Unrealized</th></tr></thead><tbody>${hr}</tbody></table></div>
 <div class="panel sc"><h3>Recent activity</h3>${txTable(c.tx.slice(-6).reverse(),c)}</div>`)}
+function parseCSV(t){const r=[];let row=[],c='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}else if(ch==='"')q=true;else if(ch===','){row.push(c);c=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;row.push(c);c='';if(row.some(x=>x.trim()))r.push(row);row=[]}else c+=ch}row.push(c);if(row.some(x=>x.trim()))r.push(row);return r}
+function importCSV(text){const rows=parseCSV(text);if(rows.length<2)return'No data rows found. The first row must be a header.';
+ const h=rows[0].map(x=>x.trim().toLowerCase()),ix=n=>h.indexOf(n),miss=['date','wallet','type','asset','amount','price'].filter(n=>ix(n)<0);
+ if(miss.length)return'Missing columns: '+miss.join(', ');
+ let ok=0;const bad=[];
+ const wid=name=>{let w=D.wallets.find(x=>x.name.toLowerCase()===name.toLowerCase());if(!w){w={id:uid(),name};D.wallets.push(w)}return w.id};
+ rows.slice(1).forEach((r,k)=>{const g=n=>ix(n)<0?'':(r[ix(n)]||'').trim(),type=g('type').toLowerCase(),amt=parseFloat(g('amount')),price=parseFloat(g('price')),date=g('date'),to=g('to');
+  if(!['buy','sell','income','transfer'].includes(type)||!(amt>0)||!(price>=0)||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!g('asset')||!g('wallet')||(type==='transfer'&&!to)){bad.push(k+2);return}
+  D.tx.push({id:uid(),date,wallet:wid(g('wallet')),to:type==='transfer'?wid(to):'',type,asset:g('asset').toUpperCase(),amt,price,fee:parseFloat(g('fee'))||0,note:g('note')});ok++});
+ save();return'Imported '+ok+' transactions.'+(bad.length?' Skipped '+bad.length+' invalid rows (row numbers: '+bad.slice(0,10).join(', ')+(bad.length>10?', ...':'')+').':'')}
 function txTable(rows,c){if(!rows.length)return'<p class="mute">No transactions yet.</p>';
  return`<table><thead><tr><th>Date</th><th>Wallet</th><th>Type</th><th>Asset</th><th class="r">Amount</th><th class="r">Price</th><th class="r">Value</th><th class="r">Fee</th><th class="r">Gain / loss</th></tr></thead><tbody>${rows.map(t=>{const i=c.info[t.id];return`<tr class="click" data-o="${t.id}"><td>${t.date}</td><td>${esc(wn(t.wallet))}${t.type==='transfer'?' &rarr; '+esc(wn(t.to)):''}</td><td><span class="pill">${typeLbl[t.type]}</span></td><td>${esc(t.asset)}</td><td class="r">${qty(t.amt)}</td><td class="r">${money(t.price)}</td><td class="r">${money(t.amt*t.price)}</td><td class="r">${money(t.fee)}</td><td class="r ${i?cls(i.gain):'mute'}">${i?sgn(i.gain):'–'}</td></tr>`}).join('')}</tbody></table>`}
 function txv(){const c=calc(),yrs=[...new Set(c.tx.map(t=>t.date.slice(0,4)))],as=[...new Set(c.tx.map(t=>t.asset))];
  return shell(`<form class="panel f" id="nt"><input name="date" type="date" required aria-label="Date"><select name="wallet" aria-label="Wallet">${D.wallets.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select><select name="type" aria-label="Type"><option value="buy">Buy</option><option value="sell">Sell</option><option value="income">Income</option><option value="transfer">Transfer</option></select><select name="to" aria-label="To wallet, transfers only"><option value="">To wallet (transfers)</option>${D.wallets.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select><input name="asset" placeholder="Asset, e.g. BTC" required><input name="amt" type="number" step="any" min="0" placeholder="Amount" required><input name="price" type="number" step="any" min="0" placeholder="Price per unit" required><input name="fee" type="number" step="any" min="0" placeholder="Fee (fiat)"><input name="note" placeholder="Note or tx hash"><button class="b" style="grid-column:1/-1">Add transaction</button></form>
 <div class="row"><input id="q" placeholder="Search" style="max-width:200px" value="${esc(F.q)}"><select id="ft" style="width:auto"><option value="">All types</option><option value="buy">Buy</option><option value="sell">Sell</option><option value="income">Income</option><option value="transfer">Transfer</option></select><select id="fa" style="width:auto"><option value="">All assets</option>${as.map(a=>`<option>${esc(a)}</option>`).join('')}</select><select id="fw" style="width:auto"><option value="">All wallets</option>${D.wallets.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select><select id="fy" style="width:auto"><option value="">All years</option>${yrs.map(y=>`<option>${y}</option>`).join('')}</select></div>
-<div class="panel sc" id="txr"></div>`)}
+<div class="panel sc" id="txr"></div><div class="panel"><h3>Import from CSV</h3><p class="mute sm">Columns: date (YYYY-MM-DD), wallet, type (buy, sell, income, transfer), asset, amount, price, fee, note, to. Missing wallets are created.</p><div class="row"><input type="file" id="csvf" accept=".csv,text/csv" style="max-width:280px"><button class="g" data-a="tpl">Copy template</button></div><textarea id="csvt" rows="5" placeholder="Or paste CSV text here" style="margin-top:8px"></textarea><div class="row" style="margin-top:8px"><button class="b" data-a="imp">Import pasted text</button><span id="csvm" class="mute"></span></div></div>`)}
 function fillTx(){const c=calc(),q=F.q.toLowerCase();
  const rows=c.tx.filter(t=>(!F.type||t.type===F.type)&&(!F.asset||t.asset===F.asset)&&(!F.wallet||t.wallet===F.wallet)&&(!F.year||t.date.startsWith(F.year))&&(!q||(t.asset+t.note+wn(t.wallet)).toLowerCase().includes(q))).reverse();
  $('#txr').innerHTML=txTable(rows,c)}
@@ -165,6 +176,8 @@ document.addEventListener('click',e=>{const x=e.target.closest('[data-v],[data-a
  else if(d.a==='mode'){mode=mode==='in'?'up':'in';err='';render()}
  else if(d.a==='out'){ls.set('sl-session',null);me=null;D=null;mode='in';render()}
  else if(d.a==='close'){$('#dt').hidden=true}
+ else if(d.a==='imp'){const m=importCSV($('#csvt').value);render();$('#csvm').textContent=m}
+ else if(d.a==='tpl'){navigator.clipboard.writeText(['date,wallet,type,asset,amount,price,fee,note,to','2026-01-15,Binance,buy,BTC,0.1,95000,10,First buy,','2026-02-01,Binance,transfer,BTC,0.05,98000,1,Move to cold wallet,Ledger vault'].join('\n')).then(()=>{x.textContent='Copied'},()=>{x.textContent='Copy blocked'});setTimeout(()=>{x.textContent='Copy template'},1500)}
  else if(d.a==='deltx'){D.tx=D.tx.filter(t=>t.id!==d.id);save();render()}
  else if(d.a==='delw'){if(!D.tx.some(t=>t.wallet===d.id)){D.wallets=D.wallets.filter(w=>w.id!==d.id);save();render()}}
  else if(d.a==='csv'){const c=calc(),y=F.year||[...new Set(c.tx.map(t=>t.date.slice(0,4)))].sort().reverse()[0]||'';
@@ -184,6 +197,7 @@ document.addEventListener('change',e=>{const t=e.target;
  else if(t.dataset.p){D.prices[t.dataset.p]=+t.value;save();render()}
  else if(['ft','fa','fw','fy'].includes(t.id)){F[{ft:'type',fa:'asset',fw:'wallet',fy:'year'}[t.id]]=t.value;view==='rep'?render():fillTx()}});
 document.addEventListener('input',e=>{if(e.target.id==='q'){F.q=e.target.value;fillTx()}});
+document.addEventListener('change',e=>{if(e.target.id==='csvf'&&e.target.files[0]){const r=new FileReader();r.onload=()=>{const m=importCSV(String(r.result));render();$('#csvm').textContent=m};r.readAsText(e.target.files[0])}});
 render();
 </script>
 </body>
