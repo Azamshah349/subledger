@@ -55,6 +55,14 @@ tr.click{cursor:pointer}tr.click:hover{background:var(--bg)}
 .pill{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line)}
 #dt{position:fixed;top:0;right:0;bottom:0;width:min(420px,100%);background:var(--panel);border-left:1px solid var(--line);padding:20px;overflow:auto;box-shadow:-8px 0 24px #0003;z-index:5}
 #dt dl{display:grid;grid-template-columns:130px 1fr;gap:6px 10px;margin:12px 0}#dt dt{color:var(--mute)}#dt dd{margin:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.panel{min-width:0}.hd h2{margin:0;font-size:22px}.sm{font-size:12px;margin:4px 0 0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:10px;padding:14px 16px;box-shadow:0 1px 3px #0000001a}
+.kpi span{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.kpi b{display:block;font-size:26px;margin:4px 0;font-variant-numeric:tabular-nums}.kpi small{color:var(--mute);font-size:13px}
+.g2{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}@media(max-width:900px){.g2{grid-template-columns:1fr}}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px}
+.bar{height:6px;background:var(--line);border-radius:3px;min-width:70px}.bar i{display:block;height:100%;border-radius:3px}
 </style>
 </head>
 <body>
@@ -102,6 +110,27 @@ function dash(){const c=calc(),un=c.val-c.cost,tot=c.val||1;
 <form class="row" id="nw" style="margin-top:10px"><input name="n" placeholder="New wallet or exchange" style="max-width:260px" required><button class="b">Add wallet</button></form></div>
 <div class="panel sc"><h3>Recent transactions</h3>${txTable(c.tx.slice(-5).reverse(),c)}</div>`)}
 const typeLbl={buy:'Buy',sell:'Sell',income:'Income',transfer:'Transfer'};
+function dash2(){const c=calc(),un=c.val-c.cost,tot=c.val||1,pct=c.cost?un/c.cost*100:0;
+ const held={},px={},pts=[];
+ c.tx.forEach(t=>{px[t.asset]=t.price;if(t.type!=='transfer')held[t.asset]=(held[t.asset]||0)+(t.type==='sell'?-t.amt:t.amt);pts.push([t.date,Object.keys(held).reduce((s,a)=>s+held[a]*px[a],0)])});
+ pts.push(['Now',c.val]);
+ const mx=Math.max(1,...pts.map(p=>p[1])),X=i=>20+i*(600/Math.max(1,pts.length-1)),Y=v=>160-v/mx*140;
+ const ln=pts.map((p,i)=>(i?'L':'M')+X(i).toFixed(1)+','+Y(p[1]).toFixed(1)).join('');
+ const area=`<svg viewBox="0 0 640 190" role="img" aria-label="Estimated portfolio value over time" style="width:100%;height:auto"><path d="${ln}L${X(pts.length-1)},160L20,160Z" fill="var(--accent)" opacity=".13"/><path d="${ln}" fill="none" stroke="var(--accent)" stroke-width="2.5"/><text x="20" y="182" font-size="11" fill="var(--mute)">${pts[0][0]}</text><text x="620" y="182" font-size="11" fill="var(--mute)" text-anchor="end">Now</text><text x="620" y="14" font-size="11" fill="var(--mute)" text-anchor="end">${money(mx)}</text></svg>`;
+ let off=0;const seg=c.H.map((h,i)=>{const p=h.val/tot*100,s=`<circle r="15.9155" cx="21" cy="21" fill="none" stroke="${COL[i%6]}" stroke-width="6" stroke-dasharray="${p} ${100-p}" stroke-dashoffset="${25-off}"/>`;off+=p;return s}).join('');
+ const donut=`<svg viewBox="0 0 42 42" style="width:170px;height:170px" role="img" aria-label="Allocation"><circle r="15.9155" cx="21" cy="21" fill="none" stroke="var(--line)" stroke-width="6"/>${seg}<text x="21" y="22.5" text-anchor="middle" font-size="5" font-weight="700" fill="var(--ink)">${c.H.length} assets</text></svg>`;
+ const mg={};c.tx.forEach(t=>{const i=c.info[t.id];if(i){const m=t.date.slice(0,7);mg[m]=(mg[m]||0)+i.gain}});
+ const ms=Object.keys(mg).sort().slice(-12),gm=Math.max(1,...ms.map(m=>Math.abs(mg[m]))),bw=600/Math.max(ms.length,1);
+ const bars=ms.length?`<svg viewBox="0 0 640 190" role="img" aria-label="Realized gains by month" style="width:100%;height:auto"><line x1="20" x2="620" y1="90" y2="90" stroke="var(--line)"/>${ms.map((m,i)=>{const v=mg[m],h=Math.abs(v)/gm*70;return`<rect x="${20+i*bw+bw*.2}" y="${v>=0?90-h:90}" width="${bw*.6}" height="${Math.max(h,1)}" rx="3" fill="${v>=0?'var(--gain)':'var(--loss)'}"><title>${m}: ${sgn(v)}</title></rect><text x="${20+i*bw+bw/2}" y="182" font-size="10" fill="var(--mute)" text-anchor="middle">${m.slice(2)}</text>`}).join('')}</svg>`:'<p class="mute">No realized gains yet.</p>';
+ const k=(l,v,s,x)=>`<div class="kpi"><span>${l}</span><b${x?` class="${x}"`:''}>${v}</b><small>${s}</small></div>`;
+ const wl=D.wallets.map(w=>{const b=Object.entries(c.W[w.id]||{}).filter(e=>Math.abs(e[1])>1e-10);return`<tr><td><b>${esc(w.name)}</b><div class="mute sm">${b.map(([a,n])=>qty(n)+' '+esc(a)).join(', ')||'Empty'}</div></td><td class="r">${money(b.reduce((s,[a,n])=>s+n*c.pr(a),0))}</td><td class="r"><button class="g" data-a="delw" data-id="${w.id}">${c.tx.some(t=>t.wallet===w.id||t.to===w.id)?'In use':'Remove'}</button></td></tr>`}).join('');
+ const hr=c.H.map((h,i)=>{const u=h.val-h.cost,p=h.val/tot*100;return`<tr><td><span class="dot" style="background:${COL[i%6]}"></span><b>${esc(h.a)}</b></td><td class="r">${qty(h.amt)}</td><td class="r"><input data-p="${esc(h.a)}" type="number" step="any" value="${h.price}" style="width:110px;text-align:right"></td><td class="r">${money(h.val)}</td><td><div class="bar"><i style="width:${p}%;background:${COL[i%6]}"></i></div><span class="mute sm">${p.toFixed(1)}%</span></td><td class="r ${cls(u)}">${sgn(u)}</td></tr>`}).join('');
+ return shell(`<div class="hd"><h2>Portfolio overview</h2><p class="mute sm">Values use the prices you set. Charts are estimated from your own transaction prices.</p></div>
+<div class="kpis">${k('Portfolio value',money(c.val),`<span class="${cls(un)}">${sgn(un)} (${pct.toFixed(1)}%)</span> unrealized`)}${k('Cost basis',money(c.cost),c.H.length+' assets held')}${k('Realized gain',sgn(c.real),'All time, FIFO',cls(c.real))}${k('Income',money(c.inc),'Fees paid '+money(c.fees))}</div>
+<div class="g2"><div class="panel"><h3>Portfolio value over time</h3>${area}</div><div class="panel"><h3>Allocation</h3><div class="row" style="justify-content:center">${donut}<div class="leg" style="flex-direction:column">${c.H.map((h,i)=>`<span><span class="dot" style="background:${COL[i%6]}"></span>${esc(h.a)} ${(h.val/tot*100).toFixed(1)}%</span>`).join('')||'<span class="mute">No holdings yet.</span>'}</div></div></div></div>
+<div class="g2"><div class="panel"><h3>Realized gains by month</h3>${bars}</div><div class="panel sc"><h3>Wallets</h3><table style="min-width:0"><tbody>${wl}</tbody></table><form class="row" id="nw" style="margin-top:10px"><input name="n" placeholder="New wallet or exchange" required style="flex:1"><button class="b">Add</button></form></div></div>
+<div class="panel sc"><h3>Holdings</h3><table><thead><tr><th>Asset</th><th class="r">Amount</th><th class="r">Price (edit)</th><th class="r">Value</th><th>Allocation</th><th class="r">Unrealized</th></tr></thead><tbody>${hr}</tbody></table></div>
+<div class="panel sc"><h3>Recent activity</h3>${txTable(c.tx.slice(-6).reverse(),c)}</div>`)}
 function txTable(rows,c){if(!rows.length)return'<p class="mute">No transactions yet.</p>';
  return`<table><thead><tr><th>Date</th><th>Wallet</th><th>Type</th><th>Asset</th><th class="r">Amount</th><th class="r">Price</th><th class="r">Value</th><th class="r">Fee</th><th class="r">Gain / loss</th></tr></thead><tbody>${rows.map(t=>{const i=c.info[t.id];return`<tr class="click" data-o="${t.id}"><td>${t.date}</td><td>${esc(wn(t.wallet))}${t.type==='transfer'?' &rarr; '+esc(wn(t.to)):''}</td><td><span class="pill">${typeLbl[t.type]}</span></td><td>${esc(t.asset)}</td><td class="r">${qty(t.amt)}</td><td class="r">${money(t.price)}</td><td class="r">${money(t.amt*t.price)}</td><td class="r">${money(t.fee)}</td><td class="r ${i?cls(i.gain):'mute'}">${i?sgn(i.gain):'–'}</td></tr>`}).join('')}</tbody></table>`}
 function txv(){const c=calc(),yrs=[...new Set(c.tx.map(t=>t.date.slice(0,4)))],as=[...new Set(c.tx.map(t=>t.asset))];
@@ -122,7 +151,7 @@ function rep(){const c=calc(),yrs=[...new Set(c.tx.map(t=>t.date.slice(0,4)))].s
 function detail(id){const c=calc(),t=c.tx.find(x=>x.id===id);if(!t)return;const i=c.info[id];openId=id;const d=$('#dt');d.hidden=false;
  d.innerHTML=`<div class="row" style="justify-content:space-between"><h3 style="margin:0">${typeLbl[t.type]} ${esc(t.asset)}</h3><button class="g" data-a="close">Close</button></div><dl><dt>Date</dt><dd>${t.date}</dd><dt>${t.type==='transfer'?'From wallet':'Wallet'}</dt><dd>${esc(wn(t.wallet))}</dd>${t.type==='transfer'?`<dt>To wallet</dt><dd>${esc(wn(t.to))}</dd>`:''}<dt>Type</dt><dd>${typeLbl[t.type]}</dd><dt>Amount</dt><dd>${qty(t.amt)} ${esc(t.asset)}</dd><dt>Price per unit</dt><dd>${money(t.price)}</dd><dt>Value</dt><dd>${money(t.amt*t.price)}</dd><dt>Fee</dt><dd>${money(t.fee)}</dd><dt>Note / hash</dt><dd>${esc(t.note)||'–'}</dd>
 ${i?`<dt>Proceeds</dt><dd>${money(i.proceeds)}</dd><dt>Cost basis</dt><dd>${money(i.cost)}</dd><dt>Gain / loss</dt><dd class="${cls(i.gain)}">${sgn(i.gain)}</dd><dt>Holding term</dt><dd>${i.term}</dd><dt>Lots used</dt><dd>${i.parts.map(p=>`${qty(p.amt)} bought ${p.date} at ${money(p.cpu)}`).join('<br>')||'None'}</dd>${i.missing?`<dt>Warning</dt><dd class="loss">Sold ${qty(i.missing)} more than recorded buys. Add the missing purchase.</dd>`:''}`:''}</dl><button class="g" data-a="deltx" data-id="${id}">Delete transaction</button>`}
-function render(){const a=$('#app');if(!me){a.innerHTML=authView();return}if(!D)load();a.innerHTML=view==='dash'?dash():view==='tx'?txv():rep();
+function render(){const a=$('#app');if(!me){a.innerHTML=authView();return}if(!D)load();a.innerHTML=view==='dash'?dash2():view==='tx'?txv():rep();
  if(view==='tx'){['type','asset','wallet','year'].forEach(k=>{const el=$('#f'+k[0]);if(el)el.value=F[k]});fillTx()}}
 document.addEventListener('click',e=>{const x=e.target.closest('[data-v],[data-a],[data-o]');if(!x)return;const d=x.dataset;
  if(d.v){view=d.v;render()}
