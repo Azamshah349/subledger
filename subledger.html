@@ -136,7 +136,7 @@ function dash2(){const c=calc(),un=c.val-c.cost,tot=c.val||1,pct=c.cost?un/c.cos
 <div class="kpis">${k('Portfolio value',money(c.val),`<span class="${cls(un)}">${sgn(un)} (${pct.toFixed(1)}%)</span> unrealized`)}${k('Cost basis',money(c.cost),c.H.length+' assets held')}${k('Realized gain',sgn(c.real),'All time, FIFO',cls(c.real))}${k('Income',money(c.inc),'Fees paid '+money(c.fees))}</div>
 <div class="g2"><div class="panel"><h3>Portfolio value over time</h3>${area}</div><div class="panel"><h3>Allocation</h3><div class="row" style="justify-content:center">${donut}<div class="leg" style="flex-direction:column">${c.H.map((h,i)=>`<span><span class="dot" style="background:${COL[i%6]}"></span>${esc(h.a)} ${(h.val/tot*100).toFixed(1)}%</span>`).join('')||'<span class="mute">No holdings yet.</span>'}</div></div></div></div>
 <div class="g2"><div class="panel"><h3>Realized gains by month</h3>${bars}</div><div class="panel sc"><h3>Wallets</h3><table style="min-width:0"><tbody>${wl}</tbody></table><form class="row" id="nw" style="margin-top:10px"><input name="n" placeholder="New wallet or exchange" required style="flex:1"><button class="b">Add</button></form></div></div>
-<div class="panel sc"><h3>Holdings</h3><table><thead><tr><th>Asset</th><th class="r">Amount</th><th class="r">Price (edit)</th><th class="r">Value</th><th>Allocation</th><th class="r">Unrealized</th></tr></thead><tbody>${hr}</tbody></table></div>
+<div class="panel sc"><div class="row" style="justify-content:space-between;margin-bottom:10px"><h3 style="margin:0">Holdings</h3><div class="row"><span id="pm" class="mute sm">${D.pricesAt?'Updated '+new Date(D.pricesAt).toLocaleString():'Prices are manual'}</span><button class="g" data-a="px">Refresh prices</button></div></div><table><thead><tr><th>Asset</th><th class="r">Amount</th><th class="r">Price (edit)</th><th class="r">Value</th><th>Allocation</th><th class="r">Unrealized</th></tr></thead><tbody>${hr}</tbody></table></div>
 <div class="panel sc"><h3>Recent activity</h3>${txTable(c.tx.slice(-6).reverse(),c)}</div>`)}
 function parseCSV(t){const r=[];let row=[],c='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}else if(ch==='"')q=true;else if(ch===','){row.push(c);c=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;row.push(c);c='';if(row.some(x=>x.trim()))r.push(row);row=[]}else c+=ch}row.push(c);if(row.some(x=>x.trim()))r.push(row);return r}
 function importCSV(text){const rows=parseCSV(text);if(rows.length<2)return'No data rows found. The first row must be a header.';
@@ -148,6 +148,15 @@ function importCSV(text){const rows=parseCSV(text);if(rows.length<2)return'No da
   if(!['buy','sell','income','transfer'].includes(type)||!(amt>0)||!(price>=0)||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!g('asset')||!g('wallet')||(type==='transfer'&&!to)){bad.push(k+2);return}
   D.tx.push({id:uid(),date,wallet:wid(g('wallet')),to:type==='transfer'?wid(to):'',type,asset:g('asset').toUpperCase(),amt,price,fee:parseFloat(g('fee'))||0,note:g('note')});ok++});
  save();return'Imported '+ok+' transactions.'+(bad.length?' Skipped '+bad.length+' invalid rows (row numbers: '+bad.slice(0,10).join(', ')+(bad.length>10?', ...':'')+').':'')}
+const CG={BTC:'bitcoin',ETH:'ethereum',SOL:'solana',BNB:'binancecoin',XRP:'ripple',ADA:'cardano',DOGE:'dogecoin',USDT:'tether',USDC:'usd-coin',DOT:'polkadot',LTC:'litecoin',TRX:'tron',AVAX:'avalanche-2',LINK:'chainlink',XLM:'stellar',ATOM:'cosmos',SHIB:'shiba-inu',MATIC:'matic-network',TON:'the-open-network'};
+async function livePrices(){const as=calc().H.map(h=>h.a),known=as.filter(a=>CG[a]),unk=as.filter(a=>!CG[a]),cur=D.cur.toLowerCase();
+ if(!known.length)return'No supported assets to look up. Set prices by hand.';
+ try{const r=await fetch('https://api.coingecko.com/api/v3/simple/price?ids='+known.map(a=>CG[a]).join(',')+'&vs_currencies='+cur);
+  if(!r.ok)throw new Error(r.status);const j=await r.json();let n=0;
+  known.forEach(a=>{const v=j[CG[a]]&&j[CG[a]][cur];if(v>0){D.prices[a]=v;n++}});
+  D.pricesAt=new Date().toISOString();save();
+  return'Updated '+n+' prices.'+(unk.length?' Set by hand: '+unk.join(', ')+'.':'')}
+ catch(e){return'Could not reach the price service. It is blocked in the Claude preview but works from your computer or GitHub Pages.'}}
 function txTable(rows,c){if(!rows.length)return'<p class="mute">No transactions yet.</p>';
  return`<table><thead><tr><th>Date</th><th>Wallet</th><th>Type</th><th>Asset</th><th class="r">Amount</th><th class="r">Price</th><th class="r">Value</th><th class="r">Fee</th><th class="r">Gain / loss</th></tr></thead><tbody>${rows.map(t=>{const i=c.info[t.id];return`<tr class="click" data-o="${t.id}"><td>${t.date}</td><td>${esc(wn(t.wallet))}${t.type==='transfer'?' &rarr; '+esc(wn(t.to)):''}</td><td><span class="pill">${typeLbl[t.type]}</span></td><td>${esc(t.asset)}</td><td class="r">${qty(t.amt)}</td><td class="r">${money(t.price)}</td><td class="r">${money(t.amt*t.price)}</td><td class="r">${money(t.fee)}</td><td class="r ${i?cls(i.gain):'mute'}">${i?sgn(i.gain):'–'}</td></tr>`}).join('')}</tbody></table>`}
 function txv(){const c=calc(),yrs=[...new Set(c.tx.map(t=>t.date.slice(0,4)))],as=[...new Set(c.tx.map(t=>t.asset))];
@@ -176,6 +185,7 @@ document.addEventListener('click',e=>{const x=e.target.closest('[data-v],[data-a
  else if(d.a==='mode'){mode=mode==='in'?'up':'in';err='';render()}
  else if(d.a==='out'){ls.set('sl-session',null);me=null;D=null;mode='in';render()}
  else if(d.a==='close'){$('#dt').hidden=true}
+ else if(d.a==='px'){x.disabled=true;x.textContent='Loading...';livePrices().then(m=>{render();$('#pm').textContent=m})}
  else if(d.a==='imp'){const m=importCSV($('#csvt').value);render();$('#csvm').textContent=m}
  else if(d.a==='tpl'){navigator.clipboard.writeText(['date,wallet,type,asset,amount,price,fee,note,to','2026-01-15,Binance,buy,BTC,0.1,95000,10,First buy,','2026-02-01,Binance,transfer,BTC,0.05,98000,1,Move to cold wallet,Ledger vault'].join('\n')).then(()=>{x.textContent='Copied'},()=>{x.textContent='Copy blocked'});setTimeout(()=>{x.textContent='Copy template'},1500)}
  else if(d.a==='deltx'){D.tx=D.tx.filter(t=>t.id!==d.id);save();render()}
