@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Subledger</title>
+<meta name="claude:search" content="A crypto sub-ledger and portfolio tracker similar to Koinly. Sign in, add wallets, record buys, sells and income, then see holdings, cost basis, realized and unrealized gains, fees and a yearly gains report with full transaction details.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#eef2f5;--panel:#fff;--ink:#14202b;--mute:#66727f;--line:#d6dde4;--accent:#0a6b5c;--on:#fff;--gain:#0f7a4f;--loss:#b4232a;--nav:#10222e;--navink:#e6eef3}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0d151b;--panel:#16212a;--ink:#e6edf3;--mute:#8b98a5;--line:#2a3846;--accent:#46c9a8;--on:#0d151b;--gain:#4cd08f;--loss:#f08a8f;--nav:#0a1117}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0d151b;--panel:#16212a;--ink:#e6edf3;--mute:#8b98a5;--line:#2a3846;--accent:#46c9a8;--on:#0d151b;--gain:#4cd08f;--loss:#f08a8f;--nav:#0a1117}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Manrope,system-ui,sans-serif}
+input,select,button{font:inherit;color:var(--ink)}
+input,select{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px;min-width:0;width:100%}
+.b{background:var(--accent);color:var(--on);border:0;border-radius:6px;padding:9px 14px;font-weight:600;cursor:pointer}
+.g{background:none;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.auth{min-height:100vh;display:grid;grid-template-columns:1.1fr 1fr}
+.hero{background:var(--nav);color:var(--navink);padding:48px;display:flex;flex-direction:column;justify-content:center;gap:18px}
+.hero h1{font-size:40px;line-height:1.1;margin:0;font-weight:800;max-width:14ch}
+.hero p{max-width:42ch;margin:0;opacity:.8}
+.hero ul{margin:0;padding-left:18px;opacity:.85}
+.box{padding:48px;display:flex;flex-direction:column;justify-content:center;gap:10px;max-width:420px;width:100%;margin:0 auto}
+.box h2{margin:0 0 4px;font-size:24px}
+.err{color:var(--loss);min-height:20px;font-size:14px}
+@media(max-width:800px){.auth{grid-template-columns:1fr}.hero{padding:28px}.hero h1{font-size:28px}.box{padding:28px}}
+.top{background:var(--nav);color:var(--navink);display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:10px 20px}
+.top b{font-size:18px;font-weight:800;margin-right:8px}
+.top .tab{background:none;border:0;color:var(--navink);opacity:.7;padding:8px 10px;cursor:pointer;border-bottom:2px solid transparent}
+.top .tab.on{opacity:1;border-bottom-color:var(--accent);font-weight:600}
+.top .sp{flex:1}.top select{width:auto;background:transparent;color:var(--navink);border-color:#ffffff40}
+.top .g{color:var(--navink);border-color:#ffffff40}
+.wrap{max-width:1180px;margin:0 auto;padding:20px}
+.wrap>*+*{margin-top:16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+h3{margin:0 0 10px;font-size:16px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+.card span{color:var(--mute);font-size:13px}.card b{display:block;font-size:20px;margin-top:2px;font-variant-numeric:tabular-nums}
+.sc{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:620px;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-size:13px;color:var(--mute);font-weight:600;border-bottom:2px solid var(--ink)}
+.r{text-align:right}.gain{color:var(--gain)}.loss{color:var(--loss)}.mute{color:var(--mute)}
+tr.click{cursor:pointer}tr.click:hover{background:var(--bg)}
+.alloc{display:flex;height:14px;border-radius:7px;overflow:hidden;margin-bottom:8px}
+.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px}.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+.f{display:grid;grid-template-columns:repeat(8,1fr);gap:8px}
+@media(max-width:900px){.f{grid-template-columns:1fr 1fr}}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pill{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line)}
+#dt{position:fixed;top:0;right:0;bottom:0;width:min(420px,100%);background:var(--panel);border-left:1px solid var(--line);padding:20px;overflow:auto;box-shadow:-8px 0 24px #0003;z-index:5}
+#dt dl{display:grid;grid-template-columns:130px 1fr;gap:6px 10px;margin:12px 0}#dt dt{color:var(--mute)}#dt dd{margin:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const $=s=>document.querySelector(s),uid=()=>Math.random().toString(36).slice(2,9);
+const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function hash(p,s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s+p));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+let USERS=ls.get('sl-users')||{},me=ls.get('sl-session'),D=null,view='dash',mode='in',err='',openId=null,F={q:'',type:'',asset:'',wallet:'',year:''};
+const COL=['#0a6b5c','#3b82c4','#d08a1e','#8a5cc2','#c24a6b','#5a7d2a'];
+function seed(){const a=uid(),b=uid(),t=(d,w,ty,as,am,pr,fe,no)=>({id:uid(),date:d,wallet:w,type:ty,asset:as,amt:am,price:pr,fee:fe,note:no||'',hash:''});
+return{cur:'USD',wallets:[{id:a,name:'Binance'},{id:b,name:'Ledger vault'}],prices:{BTC:104000,ETH:3600,SOL:190},
+tx:[t('2025-01-15',a,'buy','BTC',0.5,95000,40),t('2025-03-02',a,'buy','ETH',4,2200,15),t('2025-06-10',b,'buy','SOL',50,150,10),
+t('2026-02-20',a,'sell','BTC',0.2,98000,30,'Partial exit'),t('2026-05-05',a,'income','ETH',0.05,3000,0,'Staking reward'),t('2026-09-12',b,'sell','SOL',20,180,5)]}}
+const load=()=>{D=ls.get('sl-data:'+me)||seed()},save=()=>ls.set('sl-data:'+me,D);
+const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:D.cur}).format(n||0);
+const qty=n=>new Intl.NumberFormat('en-US',{maximumFractionDigits:8}).format(n||0);
+const cls=n=>n>=0?'gain':'loss',sgn=n=>(n>=0?'+':'')+money(n);
+function calc(){
+ const tx=[...D.tx].sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
+ const lots={},info={},W={};let inc=0,fees=0,real=0;
+ tx.forEach(t=>{const v=t.amt*t.price,f=+t.fee||0,L=lots[t.asset]=lots[t.asset]||[],w=W[t.wallet]=W[t.wallet]||{};fees+=f;
+  if(t.type==='sell'){w[t.asset]=(w[t.asset]||0)-t.amt;let need=t.amt,cost=0,parts=[];
+   while(need>1e-12&&L.length){const l=L[0],u=Math.min(need,l.amt);cost+=u*l.cpu;parts.push({amt:u,cpu:l.cpu,date:l.date,days:(new Date(t.date)-new Date(l.date))/864e5});l.amt-=u;need-=u;if(l.amt<=1e-12)L.shift()}
+   const pr=v-f,lg=parts.filter(p=>p.days>365).length,term=!parts.length?'n/a':lg===parts.length?'Long-term':lg?'Mixed':'Short-term';
+   info[t.id]={proceeds:pr,cost,gain:pr-cost,parts,term,missing:need>1e-9?need:0};real+=pr-cost}
+  else{w[t.asset]=(w[t.asset]||0)+t.amt;L.push({amt:t.amt,cpu:t.type==='buy'?(v+f)/t.amt:t.price,date:t.date});if(t.type==='income')inc+=v}});
+ const last={};tx.forEach(t=>last[t.asset]=t.price);
+ const pr=a=>D.prices[a]??last[a]??0;
+ const H=Object.keys(lots).map(a=>{const amt=lots[a].reduce((s,l)=>s+l.amt,0),cost=lots[a].reduce((s,l)=>s+l.amt*l.cpu,0);return{a,amt,cost,price:pr(a),val:amt*pr(a)}}).filter(h=>h.amt>1e-10).sort((x,y)=>y.val-x.val);
+ return{tx,info,W,H,inc,fees,real,pr,val:H.reduce((s,h)=>s+h.val,0),cost:H.reduce((s,h)=>s+h.cost,0)}}
+const wn=id=>(D.wallets.find(w=>w.id===id)||{name:'Deleted wallet'}).name;
+function authView(){return`<div class="auth"><section class="hero"><h1>Every coin, every wallet, one ledger.</h1><p>Record buys, sells and income per wallet and see your cost basis, gains and fees update as you go.</p><ul><li>Wallet sub-ledgers with live holdings</li><li>FIFO cost basis and realized gains</li><li>Yearly gains report you can copy as CSV</li></ul></section>
+<form class="box" id="auth"><h2>${mode==='in'?'Sign in':'Create your account'}</h2><input name="email" type="email" placeholder="Email" autocomplete="email" required><input name="pw" type="password" placeholder="Password (6+ characters)" autocomplete="${mode==='in'?'current-password':'new-password'}" minlength="6" required>
+<div class="err">${esc(err)}</div><button class="b">${mode==='in'?'Sign in':'Create account'}</button><button type="button" class="g" data-a="mode">${mode==='in'?'Need an account? Create one':'Have an account? Sign in'}</button>
+<p class="mute" style="font-size:13px;margin:6px 0 0">Accounts and data stay in this browser only. This is not a secure cloud login, so don’t reuse a real password.</p></form></div>`}
+function shell(body){return`<header class="top"><b>Subledger</b>${[['dash','Dashboard'],['tx','Transactions'],['rep','Reports']].map(([k,n])=>`<button class="tab ${view===k?'on':''}" data-v="${k}">${n}</button>`).join('')}<span class="sp"></span><span style="font-size:13px;opacity:.8">${esc(me)}</span>
+<select id="cur" aria-label="Fiat currency">${['USD','EUR','GBP','PKR','AED'].map(c=>`<option ${c===D.cur?'selected':''}>${c}</option>`).join('')}</select><button class="g" data-a="out">Sign out</button></header><main class="wrap">${body}</main><div id="dt" hidden></div>`}
+function dash(){const c=calc(),un=c.val-c.cost,tot=c.val||1;
+ return shell(`<div class="cards"><div class="card"><span>Portfolio value</span><b>${money(c.val)}</b></div><div class="card"><span>Cost basis</span><b>${money(c.cost)}</b></div><div class="card"><span>Unrealized gain</span><b class="${cls(un)}">${sgn(un)}</b></div><div class="card"><span>Realized gain</span><b class="${cls(c.real)}">${sgn(c.real)}</b></div><div class="card"><span>Income</span><b>${money(c.inc)}</b></div><div class="card"><span>Fees paid</span><b>${money(c.fees)}</b></div></div>
+<div class="panel"><h3>Allocation</h3><div class="alloc">${c.H.map((h,i)=>`<i style="width:${h.val/tot*100}%;background:${COL[i%6]}"></i>`).join('')}</div><div class="leg">${c.H.map((h,i)=>`<span><i style="background:${COL[i%6]}"></i>${esc(h.a)} ${(h.val/tot*100).toFixed(1)}%</span>`).join('')||'<span class="mute">No holdings yet.</span>'}</div></div>
+<div class="panel sc"><h3>Holdings</h3><table><thead><tr><th>Asset</th><th class="r">Amount</th><th class="r">Avg cost</th><th class="r">Price (edit)</th><th class="r">Value</th><th class="r">Cost basis</th><th class="r">Unrealized</th></tr></thead><tbody>${c.H.map(h=>`<tr><td><b>${esc(h.a)}</b></td><td class="r">${qty(h.amt)}</td><td class="r">${money(h.cost/h.amt)}</td><td class="r"><input data-p="${esc(h.a)}" type="number" step="any" value="${h.price}" style="width:120px;text-align:right"></td><td class="r">${money(h.val)}</td><td class="r">${money(h.cost)}</td><td class="r ${cls(h.val-h.cost)}">${sgn(h.val-h.cost)} (${h.cost?((h.val/h.cost-1)*100).toFixed(1):'0.0'}%)</td></tr>`).join('')}</tbody></table></div>
+<div class="panel sc"><h3>Wallets</h3><table><thead><tr><th>Wallet</th><th>Balances</th><th class="r">Value</th><th></th></tr></thead><tbody>${D.wallets.map(w=>{const b=Object.entries(c.W[w.id]||{}).filter(e=>Math.abs(e[1])>1e-10);return`<tr><td><b>${esc(w.name)}</b></td><td>${b.map(([a,n])=>qty(n)+' '+esc(a)).join(', ')||'<span class="mute">Empty</span>'}</td><td class="r">${money(b.reduce((s,[a,n])=>s+n*c.pr(a),0))}</td><td><button class="g" data-a="delw" data-id="${w.id}">${c.tx.some(t=>t.wallet===w.id)?'Has entries':'Remove'}</button></td></tr>`}).join('')}</tbody></table>
+<form class="row" id="nw" style="margin-top:10px"><input name="n" placeholder="New wallet or exchange" style="max-width:260px" required><button class="b">Add wallet</button></form></div>
+<div class="panel sc"><h3>Recent transactions</h3>${txTable(c.tx.slice(-5).reverse(),c)}</div>`)}
+const typeLbl={buy:'Buy',sell:'Sell',income:'Income'};
+function txTable(rows,c){if(!rows.length)return'<p class="mute">No transactions yet.</p>';
+ return`<table><thead><tr><th>Date</th><th>Wallet</th><th>Type</th><th>Asset</th><th class="r">Amount</th><th class="r">Price</th><th class="r">Value</th><th class="r">Fee</th><th class="r">Gain / loss</th></tr></thead><tbody>${rows.map(t=>{const i=c.info[t.id];return`<tr class="click" data-o="${t.id}"><td>${t.date}</td><td>${esc(wn(t.wallet))}</td><td><span class="pill">${typeLbl[t.type]}</span></td><td>${esc(t.asset)}</td><td class="r">${qty(t.amt)}</td><td class="r">${money(t.price)}</td><td class="r">${money(t.amt*t.price)}</td><td class="r">${money(t.fee)}</td><td class="r ${i?cls(i.gain):'mute'}">${i?sgn(i.gain):'–'}</td></tr>`}).join('')}</tbody></table>`}
+function txv(){const c=calc(),yrs=[...new Set(c.tx.map(t=>t.date.slice(0,4)))],as=[...new Set(c.tx.map(t=>t.asset))];
+ return shell(`<form class="panel f" id="nt"><input name="date" type="date" required aria-label="Date"><select name="wallet" aria-label="Wallet">${D.wallets.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select><select name="type" aria-label="Type"><option value="buy">Buy</option><option value="sell">Sell</option><option value="income">Income</option></select><input name="asset" placeholder="Asset, e.g. BTC" required><input name="amt" type="number" step="any" min="0" placeholder="Amount" required><input name="price" type="number" step="any" min="0" placeholder="Price per unit" required><input name="fee" type="number" step="any" min="0" placeholder="Fee (fiat)"><input name="note" placeholder="Note or tx hash"><button class="b" style="grid-column:1/-1">Add transaction</button></form>
+<div class="row"><input id="q" placeholder="Search" style="max-width:200px" value="${esc(F.q)}"><select id="ft" style="width:auto"><option value="">All types</option><option value="buy">Buy</option><option value="sell">Sell</option><option value="income">Income</option></select><select id="fa" style="width:auto"><option value="">All assets</option>${as.map(a=>`<option>${esc(a)}</option>`).join('')}</select><select id="fw" style="width:auto"><option value="">All wallets</option>${D.wallets.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select><select id="fy" style="width:auto"><option value="">All years</option>${yrs.map(y=>`<option>${y}</option>`).join('')}</select></div>
+<div class="panel sc" id="txr"></div>`)}
+function fillTx(){const c=calc(),q=F.q.toLowerCase();
+ const rows=c.tx.filter(t=>(!F.type||t.type===F.type)&&(!F.asset||t.asset===F.asset)&&(!F.wallet||t.wallet===F.wallet)&&(!F.year||t.date.startsWith(F.year))&&(!q||(t.asset+t.note+wn(t.wallet)).toLowerCase().includes(q))).reverse();
+ $('#txr').innerHTML=txTable(rows,c)}
+function rep(){const c=calc(),yrs=[...new Set(c.tx.map(t=>t.date.slice(0,4)))].sort().reverse(),y=F.year||yrs[0]||'';
+ const ds=c.tx.filter(t=>t.type==='sell'&&t.date.startsWith(y)),ic=c.tx.filter(t=>t.type==='income'&&t.date.startsWith(y));
+ const S=(f)=>ds.reduce((s,t)=>s+f(c.info[t.id],t),0),gl=S(i=>i.gain),inc=ic.reduce((s,t)=>s+t.amt*t.price,0),fe=c.tx.filter(t=>t.date.startsWith(y)).reduce((s,t)=>s+(+t.fee||0),0);
+ const lt=S(i=>i.term==='Long-term'?i.gain:0),st=gl-lt;
+ return shell(`<div class="row"><h3 style="margin:0">Gains report</h3><select id="fy" style="width:auto">${yrs.map(a=>`<option ${a===y?'selected':''}>${a}</option>`).join('')}</select><button class="g" data-a="csv">Copy CSV</button></div>
+<div class="cards"><div class="card"><span>Disposals</span><b>${ds.length}</b></div><div class="card"><span>Proceeds</span><b>${money(S(i=>i.proceeds))}</b></div><div class="card"><span>Cost basis</span><b>${money(S(i=>i.cost))}</b></div><div class="card"><span>Net gain</span><b class="${cls(gl)}">${sgn(gl)}</b></div><div class="card"><span>Long-term / other</span><b class="${cls(lt)}">${sgn(lt)}</b></div><div class="card"><span>Short-term / mixed</span><b class="${cls(st)}">${sgn(st)}</b></div><div class="card"><span>Income</span><b>${money(inc)}</b></div><div class="card"><span>Fees</span><b>${money(fe)}</b></div></div>
+<div class="panel sc"><h3>Disposals in ${esc(y)}</h3>${ds.length?`<table><thead><tr><th>Date</th><th>Asset</th><th class="r">Amount</th><th class="r">Proceeds</th><th class="r">Cost basis</th><th class="r">Gain / loss</th><th>Term</th></tr></thead><tbody>${ds.map(t=>{const i=c.info[t.id];return`<tr class="click" data-o="${t.id}"><td>${t.date}</td><td>${esc(t.asset)}</td><td class="r">${qty(t.amt)}</td><td class="r">${money(i.proceeds)}</td><td class="r">${money(i.cost)}</td><td class="r ${cls(i.gain)}">${sgn(i.gain)}</td><td>${i.term}</td></tr>`}).join('')}</tbody></table>`:'<p class="mute">No sales in this year.</p>'}</div>
+<p class="mute" style="font-size:13px">Cost basis uses FIFO and includes buy fees. Long-term means held over 365 days. This is a tracking aid, not tax advice, and rules differ by country.</p>`)}
+function detail(id){const c=calc(),t=c.tx.find(x=>x.id===id);if(!t)return;const i=c.info[id];openId=id;const d=$('#dt');d.hidden=false;
+ d.innerHTML=`<div class="row" style="justify-content:space-between"><h3 style="margin:0">${typeLbl[t.type]} ${esc(t.asset)}</h3><button class="g" data-a="close">Close</button></div><dl><dt>Date</dt><dd>${t.date}</dd><dt>Wallet</dt><dd>${esc(wn(t.wallet))}</dd><dt>Type</dt><dd>${typeLbl[t.type]}</dd><dt>Amount</dt><dd>${qty(t.amt)} ${esc(t.asset)}</dd><dt>Price per unit</dt><dd>${money(t.price)}</dd><dt>Value</dt><dd>${money(t.amt*t.price)}</dd><dt>Fee</dt><dd>${money(t.fee)}</dd><dt>Note / hash</dt><dd>${esc(t.note)||'–'}</dd>
+${i?`<dt>Proceeds</dt><dd>${money(i.proceeds)}</dd><dt>Cost basis</dt><dd>${money(i.cost)}</dd><dt>Gain / loss</dt><dd class="${cls(i.gain)}">${sgn(i.gain)}</dd><dt>Holding term</dt><dd>${i.term}</dd><dt>Lots used</dt><dd>${i.parts.map(p=>`${qty(p.amt)} bought ${p.date} at ${money(p.cpu)}`).join('<br>')||'None'}</dd>${i.missing?`<dt>Warning</dt><dd class="loss">Sold ${qty(i.missing)} more than recorded buys. Add the missing purchase.</dd>`:''}`:''}</dl><button class="g" data-a="deltx" data-id="${id}">Delete transaction</button>`}
+function render(){const a=$('#app');if(!me){a.innerHTML=authView();return}if(!D)load();a.innerHTML=view==='dash'?dash():view==='tx'?txv():rep();
+ if(view==='tx'){['type','asset','wallet','year'].forEach(k=>{const el=$('#f'+k[0]);if(el)el.value=F[k]});fillTx()}}
+document.addEventListener('click',e=>{const x=e.target.closest('[data-v],[data-a],[data-o]');if(!x)return;const d=x.dataset;
+ if(d.v){view=d.v;render()}
+ else if(d.o)detail(d.o)
+ else if(d.a==='mode'){mode=mode==='in'?'up':'in';err='';render()}
+ else if(d.a==='out'){ls.set('sl-session',null);me=null;D=null;mode='in';render()}
+ else if(d.a==='close'){$('#dt').hidden=true}
+ else if(d.a==='deltx'){D.tx=D.tx.filter(t=>t.id!==d.id);save();render()}
+ else if(d.a==='delw'){if(!D.tx.some(t=>t.wallet===d.id)){D.wallets=D.wallets.filter(w=>w.id!==d.id);save();render()}}
+ else if(d.a==='csv'){const c=calc(),y=F.year||[...new Set(c.tx.map(t=>t.date.slice(0,4)))].sort().reverse()[0]||'';
+  const R=[['Date','Wallet','Asset','Amount','Proceeds','Cost basis','Gain','Term']].concat(c.tx.filter(t=>t.type==='sell'&&t.date.startsWith(y)).map(t=>{const i=c.info[t.id];return[t.date,wn(t.wallet),t.asset,t.amt,i.proceeds.toFixed(2),i.cost.toFixed(2),i.gain.toFixed(2),i.term]}));
+  const txt=R.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');
+  navigator.clipboard.writeText(txt).then(()=>{x.textContent='Copied'},()=>{x.textContent='Copy blocked'});setTimeout(()=>{x.textContent='Copy CSV'},1500)}});
+document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,id=f.id;
+ if(id==='auth'){const em=f.email.value.trim().toLowerCase(),pw=f.pw.value;
+  try{if(mode==='up'){if(USERS[em]){err='That email already has an account. Sign in instead.';return render()}const salt=uid()+uid();USERS[em]={salt,h:await hash(pw,salt)};ls.set('sl-users',USERS)}
+  else{const u=USERS[em];if(!u||u.h!==await hash(pw,u.salt)){err='Email or password is incorrect.';return render()}}}catch(x){err='Sign-in is not available in this browser.';return render()}
+  me=em;err='';ls.set('sl-session',me);D=null;view='dash';load();save();render()}
+ if(id==='nw'){D.wallets.push({id:uid(),name:f.n.value.trim()});save();render()}
+ if(id==='nt'){D.tx.push({id:uid(),date:f.date.value,wallet:f.wallet.value,type:f.type.value,asset:f.asset.value.trim().toUpperCase(),amt:+f.amt.value,price:+f.price.value,fee:+f.fee.value||0,note:f.note.value.trim()});
+  save();render()}});
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.id==='cur'){D.cur=t.value;save();render()}
+ else if(t.dataset.p){D.prices[t.dataset.p]=+t.value;save();render()}
+ else if(['ft','fa','fw','fy'].includes(t.id)){F[{ft:'type',fa:'asset',fw:'wallet',fy:'year'}[t.id]]=t.value;view==='rep'?render():fillTx()}});
+document.addEventListener('input',e=>{if(e.target.id==='q'){F.q=e.target.value;fillTx()}});
+render();
+</script>
+</body>
+</html>
