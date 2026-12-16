@@ -70,6 +70,15 @@ body{background-color:var(--bg);background-image:radial-gradient(900px 480px at 
 .hero{background-image:radial-gradient(600px 400px at 100% 0,#46c9a833,transparent 70%),linear-gradient(160deg,#0b1a24,#10222e 55%,#0d3a3a)}
 .top{background-image:linear-gradient(90deg,#0b1a24,#10222e 60%,#0d3a3a)}
 textarea{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px;font:13px ui-monospace,Consolas,monospace}
+.pr{display:none}
+@media print{
+html:root:root:root{color-scheme:light;--bg:#fff;--panel:#fff;--ink:#000;--mute:#555;--line:#bbb;--gain:#0a6b3a;--loss:#a01820;--accent:#0a6b5c}
+body{background:#fff!important}
+.top,button,select,input,textarea,#dt{display:none!important}
+.pr{display:block}.wrap{max-width:none;padding:0}
+.panel,.kpi,.card{box-shadow:none;break-inside:avoid}
+.sc{overflow:visible}table{min-width:0;font-size:12px}th,td{white-space:normal}
+}
 </style>
 </head>
 <body>
@@ -176,9 +185,10 @@ function rep(){const c=calc(),yrs=[...new Set(c.tx.map(t=>t.date.slice(0,4)))].s
  const ds=c.tx.filter(t=>t.type==='sell'&&t.date.startsWith(y)),ic=c.tx.filter(t=>t.type==='income'&&t.date.startsWith(y));
  const S=(f)=>ds.reduce((s,t)=>s+f(c.info[t.id],t),0),gl=S(i=>i.gain),inc=ic.reduce((s,t)=>s+t.amt*t.price,0),fe=c.tx.filter(t=>t.date.startsWith(y)).reduce((s,t)=>s+(+t.fee||0),0);
  const lt=S(i=>i.term==='Long-term'?i.gain:0),st=gl-lt;
- return shell(`<div class="row"><h3 style="margin:0">Gains report</h3><select id="fy" style="width:auto">${yrs.map(a=>`<option ${a===y?'selected':''}>${a}</option>`).join('')}</select><button class="g" data-a="csv">Copy CSV</button></div>
+ return shell(`<div class="pr"><h2>Subledger gains report</h2><p>Tax year ${y} | Method ${(D.method||'fifo').toUpperCase()} | Generated ${new Date().toLocaleDateString()} | ${esc(me)}</p></div><div class="row"><h3 style="margin:0">Gains report</h3><select id="fy" style="width:auto">${yrs.map(a=>`<option ${a===y?'selected':''}>${a}</option>`).join('')}</select><button class="g" data-a="csv">Copy CSV</button><button class="b" data-a="print">Print / Save as PDF</button></div>
 <div class="cards"><div class="card"><span>Disposals</span><b>${ds.length}</b></div><div class="card"><span>Proceeds</span><b>${money(S(i=>i.proceeds))}</b></div><div class="card"><span>Cost basis</span><b>${money(S(i=>i.cost))}</b></div><div class="card"><span>Net gain</span><b class="${cls(gl)}">${sgn(gl)}</b></div><div class="card"><span>Long-term / other</span><b class="${cls(lt)}">${sgn(lt)}</b></div><div class="card"><span>Short-term / mixed</span><b class="${cls(st)}">${sgn(st)}</b></div><div class="card"><span>Income</span><b>${money(inc)}</b></div><div class="card"><span>Fees</span><b>${money(fe)}</b></div></div>
 <div class="panel sc"><h3>Disposals in ${esc(y)}</h3>${ds.length?`<table><thead><tr><th>Date</th><th>Asset</th><th class="r">Amount</th><th class="r">Proceeds</th><th class="r">Cost basis</th><th class="r">Gain / loss</th><th>Term</th></tr></thead><tbody>${ds.map(t=>{const i=c.info[t.id];return`<tr class="click" data-o="${t.id}"><td>${t.date}</td><td>${esc(t.asset)}</td><td class="r">${qty(t.amt)}</td><td class="r">${money(i.proceeds)}</td><td class="r">${money(i.cost)}</td><td class="r ${cls(i.gain)}">${sgn(i.gain)}</td><td>${i.term}</td></tr>`}).join('')}</tbody></table>`:'<p class="mute">No sales in this year.</p>'}</div>
+<div class="panel sc"><h3>All transactions in ${esc(y)}</h3>${txTable(c.tx.filter(t=>t.date.startsWith(y)).reverse(),c)}</div>
 <p class="mute" style="font-size:13px">Cost basis uses ${(D.method||'fifo').toUpperCase()} and includes buy fees. Long-term means held over 365 days. This is a tracking aid, not tax advice, and rules differ by country.</p>`)}
 function detail(id){const c=calc(),t=c.tx.find(x=>x.id===id);if(!t)return;const i=c.info[id];openId=id;const d=$('#dt');d.hidden=false;
  d.innerHTML=`<div class="row" style="justify-content:space-between"><h3 style="margin:0">${typeLbl[t.type]} ${esc(t.asset)}</h3><button class="g" data-a="close">Close</button></div><dl><dt>Date</dt><dd>${t.date}</dd><dt>${t.type==='transfer'?'From wallet':'Wallet'}</dt><dd>${esc(wn(t.wallet))}</dd>${t.type==='transfer'?`<dt>To wallet</dt><dd>${esc(wn(t.to))}</dd>`:''}<dt>Type</dt><dd>${typeLbl[t.type]}</dd><dt>Amount</dt><dd>${qty(t.amt)} ${esc(t.asset)}</dd><dt>Price per unit</dt><dd>${money(t.price)}</dd><dt>Value</dt><dd>${money(t.amt*t.price)}</dd><dt>Fee</dt><dd>${money(t.fee)}</dd><dt>Note / hash</dt><dd>${esc(t.note)||'–'}</dd>
@@ -191,6 +201,7 @@ document.addEventListener('click',e=>{if(e.target.matches('input[type=checkbox]'
  else if(d.a==='mode'){mode=mode==='in'?'up':'in';err='';render()}
  else if(d.a==='out'){ls.set('sl-session',null);me=null;D=null;mode='in';render()}
  else if(d.a==='close'){$('#dt').hidden=true}
+ else if(d.a==='print'){window.print()}
  else if(d.a==='edit'){startEdit(d.id)}
  else if(d.a==='cancel'){editId=null;render()}
  else if(d.a==='bulk'){if(!SEL.size)return;if(!bulkArm){bulkArm=true;syncBulk();setTimeout(()=>{bulkArm=false;syncBulk()},3000);return}D.tx=D.tx.filter(t=>!SEL.has(t.id));SEL.clear();bulkArm=false;save();render()}
