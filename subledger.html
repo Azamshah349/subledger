@@ -152,6 +152,7 @@ th.sortable{cursor:pointer;user-select:none}th.sortable:hover{color:var(--ink)}
 .chip.bad i{background:var(--loss)}.chip.ok i{background:var(--gain)}
 .chip:hover{border-color:var(--accent)}span.chip{cursor:default}
 .top .tab[data-v="conn"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1'/%3E%3Cpath d='M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1'/%3E%3C/svg%3E")}
+.logbox{max-height:340px;overflow:auto}.logbox .sumrow span:first-child{padding-right:12px}
 </style>
 </head>
 <body>
@@ -167,7 +168,7 @@ function seed(){const a=uid(),b=uid(),t=(d,w,ty,as,am,pr,fe,no)=>({id:uid(),date
 return{cur:'USD',wallets:[{id:a,name:'Binance'},{id:b,name:'Ledger vault'}],prices:{BTC:104000,ETH:3600,SOL:190},
 tx:[t('2025-01-15',a,'buy','BTC',0.5,95000,40),t('2025-03-02',a,'buy','ETH',4,2200,15),t('2025-06-10',b,'buy','SOL',50,150,10),
 t('2026-02-20',a,'sell','BTC',0.2,98000,30,'Partial exit'),t('2026-05-05',a,'income','ETH',0.05,3000,0,'Staking reward'),t('2026-09-12',b,'sell','SOL',20,180,5)]}}
-const load=()=>{D=ls.get('sl-data:'+me)||seed()},save=()=>ls.set('sl-data:'+me,D);
+const load=()=>{D=ls.get('sl-data:'+me)||seed();LAST=snap()},save=()=>{auditDiff();ls.set('sl-data:'+me,D)};
 const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:D.cur}).format(n||0);
 const qty=n=>new Intl.NumberFormat('en-US',{maximumFractionDigits:8}).format(n||0);
 const cls=n=>n>=0?'gain':'loss',sgn=n=>(n>=0?'+':'')+money(n);
@@ -223,6 +224,7 @@ function dash2(){const c=calc(),un=c.val-c.cost,tot=c.val||1,pct=c.cost?un/c.cos
 <div class="g2"><div class="panel"><h3>Portfolio value over time</h3>${area}</div><div class="panel"><h3>Allocation</h3><div class="row" style="justify-content:center">${donut}<div class="leg" style="flex-direction:column">${c.H.map((h,i)=>`<span><span class="dot" style="background:${COL[i%6]}"></span>${esc(h.a)} ${(h.val/tot*100).toFixed(1)}%</span>`).join('')||'<span class="mute">No holdings yet.</span>'}</div></div></div></div>
 <div class="g2"><div class="panel"><h3>Realized gains by month</h3>${bars}</div><div class="panel sc"><h3>Wallets</h3><table style="min-width:0"><tbody>${wl}</tbody></table><form class="row" id="nw" style="margin-top:10px"><input name="n" placeholder="New wallet or exchange" required style="flex:1"><button class="b">Add</button></form></div></div>
 <div class="g2"><div class="panel"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h3 style="margin:0">Tax summary</h3><select id="ty" aria-label="Tax year" style="width:auto">${yrs.map(y=>`<option ${y===ty?'selected':''}>${y}</option>`).join('')}</select></div>${sr('Short-term gains',money(stg),'gain')}${sr('Short-term losses',money(stl),'loss')}${sr('Long-term gains',money(ltg),'gain')}${sr('Long-term losses',money(ltl),'loss')}<div class="sumrow tot"><span>Net P&amp;L</span><b class="${cls(stg+stl+ltg+ltl)}">${sgn(stg+stl+ltg+ltl)}</b></div>${sr('Other income',money(tinc))}<p class="mute sm">${TL.length} lot${TL.length===1?'':'s'} sold in ${ty} | ${(D.method||'fifo').toUpperCase()} method</p></div><div class="panel"><h3>Activity by wallet</h3>${D.wallets.map(w=>{const n=c.tx.filter(t=>t.wallet===w.id||t.to===w.id).length;return`<div class="wbar"><div class="row" style="justify-content:space-between"><span>${esc(w.name)}</span><span class="mute">${n} txns</span></div><div class="bar"><i style="width:${n/wmax*100}%;background:var(--accent)"></i></div></div>`}).join('')||'<p class="mute">No wallets yet.</p>'}</div></div>
+<div class="g2"><div class="panel"><h3>System status</h3>${sr('Audit log',(D.audit||[]).length+' entries')}${sr('Cost basis method',(D.method||'fifo').toUpperCase())}${sr('Prices set',Object.keys(D.prices||{}).length+' assets')}${sr('Sells without enough buys',c.tx.filter(t=>c.info[t.id]&&c.info[t.id].missing>0).length,c.tx.some(t=>c.info[t.id]&&c.info[t.id].missing>0)?'loss':'')}${sr('Last backup',D.lastBackup?new Date(D.lastBackup).toLocaleDateString():'Never')}${sr('Storage used',Math.max(1,Math.round(JSON.stringify(D).length/1024))+' KB')}</div><div class="panel"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h3 style="margin:0">Recent changes</h3><div class="row"><button class="g" data-a="audall">${AUDALL?'Show less':'Show more'}</button><button class="g" data-a="audcp">Copy log</button></div></div><div class="logbox">${(D.audit||[]).slice(AUDALL?-100:-6).reverse().map(e=>`<div class="sumrow"><span>${esc(e.d)}</span><span class="mute sm">${new Date(e.t).toLocaleString()}</span></div>`).join('')||'<p class="mute">Nothing logged yet. Changes you make from now on appear here.</p>'}</div></div></div>
 <div class="panel sc"><div class="row" style="justify-content:space-between;margin-bottom:10px"><h3 style="margin:0">Holdings</h3><div class="row"><span id="pm" class="mute sm">${D.pricesAt?'Updated '+new Date(D.pricesAt).toLocaleString():'Prices are manual'}</span><button class="g" data-a="px">Refresh prices</button></div></div><table><thead><tr><th>Asset</th><th class="r">Amount</th><th class="r">Price (edit)</th><th class="r">Value</th><th>Allocation</th><th class="r">Unrealized</th></tr></thead><tbody>${hr}</tbody></table></div>
 <div class="panel sc"><h3>Recent activity</h3>${txTable(c.tx.slice(-6).reverse(),c)}</div>`)}
 function parseCSV(t){const r=[];let row=[],c='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}else if(ch==='"')q=true;else if(ch===','){row.push(c);c=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;row.push(c);c='';if(row.some(x=>x.trim()))r.push(row);row=[]}else c+=ch}row.push(c);if(row.some(x=>x.trim()))r.push(row);return r}
@@ -305,6 +307,22 @@ function connList(){const L=D.conns||[];return L.length?`<table style="min-width
 function connv(){return shell(`<p class="mute sm">Sync transactions from a public wallet address. Never enter a private key or seed phrase. EVM chains use one free Etherscan API key (etherscan.io/apis). Bitcoin needs no key. Imported entries arrive as "To classify" and stay out of holdings and gains until you classify them.</p>
 <div class="panel"><h3>Connect a wallet</h3><form class="row" id="nc"><select name="net" aria-label="Network" style="width:auto">${Object.entries(NETS).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')}</select><input name="addr" placeholder="Wallet address" required style="flex:2 1 260px;max-width:none"><input name="key" placeholder="Etherscan API key (EVM only)" autocomplete="off" style="flex:1 1 180px;max-width:none"><input name="wname" placeholder="Ledger wallet name (optional)" style="flex:1 1 160px;max-width:none"><button class="b">Connect and sync</button></form><div id="cmsg" class="mute sm" style="margin-top:8px"></div></div>
 <div class="panel sc"><h3>Connected wallets</h3>${connList()||'<p class="mute">No wallets connected yet.</p>'}</div>`)}
+let LAST=null,AUDALL=false;
+function snap(){return{tx:new Map(D.tx.map(t=>[t.id,JSON.stringify(t)])),w:D.wallets.map(w=>w.name).join('|'),pr:JSON.stringify(D.prices||{}),cur:D.cur,m:D.method||'fifo',rc:JSON.stringify(D.recon||{}),cn:(D.conns||[]).length}}
+function auditDiff(){if(!LAST||!D.tx)return;const S=snap(),out=[],add=[],del=[],chg=[];
+ S.tx.forEach((v,k)=>{if(!LAST.tx.has(k))add.push(k);else if(LAST.tx.get(k)!==v)chg.push(k)});LAST.tx.forEach((v,k)=>{if(!S.tx.has(k))del.push(k)});
+ const nm=id=>{const t=D.tx.find(x=>x.id===id);return t?t.asset+' '+t.date:''},pl=(n,w)=>n+' '+w+(n===1?'':'s');
+ if(add.length)out.push('Added '+pl(add.length,'transaction')+(add.length<=3?' ('+add.map(nm).join(', ')+')':''));
+ if(chg.length)out.push('Edited '+pl(chg.length,'transaction')+(chg.length<=3?' ('+chg.map(nm).join(', ')+')':''));
+ if(del.length)out.push('Removed '+pl(del.length,'transaction'));
+ if(S.w!==LAST.w)out.push('Wallets changed ('+S.w.split('|').join(', ')+')');
+ if(S.pr!==LAST.pr)out.push('Prices updated');
+ if(S.cur!==LAST.cur)out.push('Currency set to '+S.cur);
+ if(S.m!==LAST.m)out.push('Cost basis method set to '+S.m.toUpperCase());
+ if(S.rc!==LAST.rc)out.push('Balance check updated');
+ if(S.cn!==LAST.cn)out.push('Wallet connections changed');
+ if(out.length){const t=new Date().toISOString();D.audit=(D.audit||[]).concat(out.map(d=>({t,d}))).slice(-500)}
+ LAST=snap()}
 function txTable(rows,c){if(!rows.length)return'<p class="mute">No transactions yet.</p>';
  return`<table><thead><tr>${view==='tx'?'<th><input type="checkbox" data-all="1" aria-label="Select all"></th>':''}${[['date','Date',''],['wallet','Wallet',''],['type','Type',''],['asset','Asset',''],['amt','Amount','r'],['price','Price','r'],['val','Value','r'],['fee','Fee','r'],['gain','Gain / loss','r']].map(([k,n,cl])=>`<th class="${cl}${view==='tx'?' sortable':''}"${view==='tx'?` data-k="${k}"`:''}>${n}${view==='tx'&&SORT.k===k?(SORT.d>0?' &#9650;':' &#9660;'):''}</th>`).join('')}</tr></thead><tbody>${rows.map(t=>{const i=c.info[t.id];return`<tr class="click" data-o="${t.id}">${view==='tx'?`<td><input type="checkbox" data-s="${t.id}" ${SEL.has(t.id)?'checked':''} aria-label="Select"></td>`:''}<td>${t.date}</td><td>${esc(wn(t.wallet))}${t.type==='transfer'?' &rarr; '+esc(wn(t.to)):''}</td><td><span class="pill ${t.pending?'p-na':'p-'+t.type}">${t.pending?'To classify':typeLbl[t.type]}</span></td><td>${esc(t.asset)}</td><td class="r">${qty(t.amt)}</td><td class="r">${money(t.price)}</td><td class="r">${money(t.amt*t.price)}</td><td class="r">${money(t.fee)}</td><td class="r ${i?cls(i.gain):'mute'}">${i?sgn(i.gain):'–'}</td></tr>`}).join('')}</tbody></table>`}
 function txv(){const c=calc(),yrs=[...new Set(c.tx.map(t=>t.date.slice(0,4)))],as=[...new Set(c.tx.map(t=>t.asset))];
@@ -340,6 +358,8 @@ document.addEventListener('click',e=>{if(e.target.matches('input[type=checkbox]'
  else if(d.a==='mode'){mode=mode==='in'?'up':'in';err='';render()}
  else if(d.a==='out'){ls.set('sl-session',null);me=null;D=null;mode='in';render()}
  else if(d.a==='close'){$('#dt').hidden=true}
+ else if(d.a==='audall'){AUDALL=!AUDALL;render()}
+ else if(d.a==='audcp'){navigator.clipboard.writeText((D.audit||[]).map(e=>e.t+'  '+e.d).join('\n')).then(()=>{x.textContent='Copied'},()=>{x.textContent='Copy blocked'});setTimeout(()=>{x.textContent='Copy log'},1500)}
  else if(d.a==='csync'){const cn=(D.conns||[]).find(z=>z.id===d.id);if(cn){x.disabled=true;x.textContent='Syncing...';syncConn(cn).then(m=>{render();$('#cmsg').textContent=m})}}
  else if(d.a==='cdel'){D.conns=(D.conns||[]).filter(z=>z.id!==d.id);save();render()}
  else if(d.a==='bcls'){if(!SEL.size)return;const ty=$('#bt').value,pr=parseFloat($('#bp').value);let ok=0,sk=0;D.tx.forEach(t=>{if(!SEL.has(t.id))return;if(t.dir&&(t.dir==='in'?ty==='sell':ty!=='sell')){sk++;return}t.type=ty;t.to='';if(pr>=0)t.price=pr;t.pending=false;ok++});SEL.clear();save();render();$('#bmsg').textContent='Classified '+ok+(sk?'. Skipped '+sk+' whose direction does not fit (incoming can be Buy or Income, outgoing can be Sell).':'.')}
